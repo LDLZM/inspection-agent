@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>社区巡检 - 图片标注工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+        #sidebar {
+            width: 300px;
+            background: #16213e;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #0f3460;
+        }
+        #sidebar-header {
+            padding: 16px;
+            background: #0f3460;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #sidebar-header h2 {
+            font-size: 16px;
+            font-weight: 600;
+        }
+        #photo-count {
+            font-size: 12px;
+            color: #888;
+        }
+        #photo-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+        .photo-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.15s;
+            border: 1px solid transparent;
+        }
+        .photo-item:hover {
+            background: #1f4068;
+        }
+        .photo-item.selected {
+            background: #1f4068;
+            border-color: #e94560;
+        }
+        .photo-item input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: #e94560;
+        }
+        .photo-item-thumb {
+            width: 50px;
+            height: 38px;
+            object-fit: cover;
+            border-radius: 4px;
+            background: #333;
+        }
+        .photo-item-name {
+            font-size: 12px;
+            font-weight: 500;
+            color: #ddd;
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        #main-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        #toolbar {
+            padding: 12px 20px;
+            background: #16213e;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            border-bottom: 1px solid #0f3460;
+        }
+        .tool-btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .tool-btn.primary {
+            background: #e94560;
+            color: white;
+        }
+        .tool-btn.primary:hover {
+            background: #ff6b6b;
+        }
+        .tool-btn.secondary {
+            background: #0f3460;
+            color: #eee;
+        }
+        .tool-btn.secondary:hover {
+            background: #1a4a7a;
+        }
+        .tool-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        #selection-info {
+            margin-left: auto;
+            font-size: 13px;
+            color: #888;
+        }
+        #content-area {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+        #ai-panel {
+            width: 400px;
+            background: #16213e;
+            border-left: 1px solid #0f3460;
+            display: flex;
+            flex-direction: column;
+        }
+        #ai-panel-header {
+            padding: 12px 16px;
+            background: #0f3460;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        #ai-iframe {
+            flex: 1;
+            width: 100%;
+            border: none;
+        }
+        #result-area {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: none;
+        }
+        #result-area.visible {
+            display: block;
+        }
+        #result-placeholder {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+        }
+        #result-placeholder .icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+        }
+        #results-container {
+            display: none;
+        }
+        #results-container.visible {
+            display: block;
+        }
+        .result-item {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .result-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .result-item-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+        .result-item-count {
+            font-size: 12px;
+            color: #888;
+            background: #0f3460;
+            padding: 4px 12px;
+            border-radius: 20px;
+        }
+        .comparison-view {
+            display: flex;
+            gap: 20px;
+        }
+        .comparison-item {
+            flex: 1;
+        }
+        .comparison-label {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+        .comparison-img {
+            width: 100%;
+            max-height: 400px;
+            object-fit: contain;
+            border-radius: 8px;
+            background: #0a0a1a;
+        }
+        .problems-summary {
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid #0f3460;
+        }
+        .problems-summary h4 {
+            font-size: 14px;
+            margin-bottom: 12px;
+            color: #ddd;
+        }
+        .problem-tag {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 11px;
+            margin: 4px;
+        }
+        .problem-tag.safety {
+            background: rgba(255, 0, 0, 0.2);
+            color: #ff6b6b;
+            border: 1px solid #ff6b6b;
+        }
+        .problem-tag.environment {
+            background: rgba(0, 180, 0, 0.2);
+            color: #6bff6b;
+            border: 1px solid #6bff6b;
+        }
+        .problem-tag.infrastructure {
+            background: rgba(0, 100, 255, 0.2);
+            color: #6b9fff;
+            border: 1px solid #6b9fff;
+        }
+        .problem-tag.other {
+            background: rgba(180, 0, 180, 0.2);
+            color: #ff6bff;
+            border: 1px solid #ff6bff;
+        }
+        .legend {
+            margin-top: 16px;
+            padding: 12px;
+            background: #0f3460;
+            border-radius: 8px;
+            font-size: 12px;
+        }
+        .legend h4 {
+            font-size: 12px;
+            margin-bottom: 8px;
+            color: #aaa;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 4px 0;
+        }
+        .legend-color {
+            width: 20px;
+            height: 3px;
+            border-radius: 2px;
+        }
+        .legend-color.high {
+            background: #ff4444;
+        }
+        .legend-color.medium {
+            background: #ffaa00;
+        }
+        .legend-color.low {
+            background: #ffff00;
+        }
+        #loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        #loading-overlay.visible {
+            display: flex;
+        }
+        .loading-content {
+            text-align: center;
+        }
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid #333;
+            border-top: 3px solid #e94560;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        #toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #0f3460;
+            color: #eee;
+            padding: 12px 24px;
+            border-radius: 8px;
+            display: none;
+            z-index: 1001;
+            transition: opacity 0.3s;
+        }
+        #toast.visible {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="sidebar">
+            <div id="sidebar-header">
+                <h2>巡检图片</h2>
+                <span id="photo-count">0 张</span>
+            </div>
+            <div id="photo-list"></div>
+        </div>
+
+        <div id="main-area">
+            <div id="toolbar">
+                <button class="tool-btn secondary" id="btn-select-all">全选</button>
+                <button class="tool-btn secondary" id="btn-deselect-all">取消全选</button>
+                <button class="tool-btn primary" id="btn-send-to-agent" disabled>发送给 Agent 分析</button>
+                <span id="selection-info">已选择 0 张图片</span>
+            </div>
+
+            <div id="content-area">
+                <div id="result-area">
+                    <div id="result-placeholder">
+                        <div class="icon">📷</div>
+                        <p>选择图片并发送给 Agent 分析</p>
+                        <p style="font-size: 12px; margin-top: 8px;">标注结果将在这里显示</p>
+                    </div>
+                    <div id="results-container"></div>
+                </div>
+
+                <div id="ai-panel">
+                    <div id="ai-panel-header">AI 巡检助手</div>
+                    <iframe id="ai-iframe" src="http://localhost:8000/dev-ui/"></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="loading-overlay">
+        <div class="loading-content">
+            <div class="loading-spinner"></div>
+            <div id="loading-text">正在处理...</div>
+        </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <script>
+        const IMAGES_BASE_URL = '/home/ldl/project/south-building/images';
+        const INSPECTION_AGENT_URL = 'http://localhost:8000';
+
+        const photoList = document.getElementById('photo-list');
+        const photoCount = document.getElementById('photo-count');
+        const selectionInfo = document.getElementById('selection-info');
+        const btnSelectAll = document.getElementById('btn-select-all');
+        const btnDeselectAll = document.getElementById('btn-deselect-all');
+        const btnSendToAgent = document.getElementById('btn-send-to-agent');
+        const resultArea = document.getElementById('result-area');
+        const resultPlaceholder = document.getElementById('result-placeholder');
+        const resultsContainer = document.getElementById('results-container');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const loadingText = document.getElementById('loading-text');
+        const toast = document.getElementById('toast');
+
+        let allPhotos = [];
+        let selectedPhotos = new Set();
+
+        function showToast(message) {
+            toast.textContent = message;
+            toast.classList.add('visible');
+            setTimeout(() => {
+                toast.classList.remove('visible');
+            }, 3000);
+        }
+
+        function showLoading(text = '正在处理...') {
+            loadingText.textContent = text;
+            loadingOverlay.classList.add('visible');
+        }
+
+        function hideLoading() {
+            loadingOverlay.classList.remove('visible');
+        }
+
+        async function loadPhotoList() {
+            try {
+                const response = await fetch(IMAGES_BASE_URL);
+                const text = await response.text();
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(text, 'text/html');
+                const links = doc.querySelectorAll('a');
+
+                allPhotos = [];
+                links.forEach(link => {
+                    const href = link.getAttribute('href');
+                    if (href && href.endsWith('.JPG')) {
+                        allPhotos.push(href);
+                    }
+                });
+
+                allPhotos.sort();
+                renderPhotoList();
+            } catch (error) {
+                console.error('Failed to load photo list:', error);
+                showToast('加载图片列表失败');
+            }
+        }
+
+        function renderPhotoList() {
+            photoList.innerHTML = '';
+            photoCount.textContent = `${allPhotos.length} 张`;
+
+            allPhotos.forEach((photo, index) => {
+                const item = document.createElement('div');
+                item.className = 'photo-item';
+                item.dataset.index = index;
+                item.innerHTML = `
+                    <input type="checkbox" data-photo="${photo}">
+                    <img class="photo-item-thumb" src="${IMAGES_BASE_URL}/${photo}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 50 38%22><rect fill=%22%23333%22 width=%2250%22 height=%2238%22/><text x=%2225%22 y=%2222%22 text-anchor=%22middle%22 fill=%22%23666%22 font-size=%2210%22>No Img</text></svg>'">
+                    <span class="photo-item-name">${photo}</span>
+                `;
+
+                const checkbox = item.querySelector('input[type="checkbox"]');
+                checkbox.addEventListener('change', (e) => {
+                    e.stopPropagation();
+                    togglePhoto(photo, checkbox.checked);
+                });
+
+                item.addEventListener('click', (e) => {
+                    if (e.target !== checkbox) {
+                        checkbox.checked = !checkbox.checked;
+                        togglePhoto(photo, checkbox.checked);
+                    }
+                });
+
+                photoList.appendChild(item);
+            });
+        }
+
+        function togglePhoto(photo, selected) {
+            if (selected) {
+                selectedPhotos.add(photo);
+            } else {
+                selectedPhotos.delete(photo);
+            }
+            updateUI();
+        }
+
+        function updateUI() {
+            selectionInfo.textContent = `已选择 ${selectedPhotos.size} 张图片`;
+            btnSendToAgent.disabled = selectedPhotos.size === 0;
+
+            document.querySelectorAll('.photo-item').forEach(item => {
+                const photo = item.querySelector('input').dataset.photo;
+                item.classList.toggle('selected', selectedPhotos.has(photo));
+            });
+        }
+
+        btnSelectAll.addEventListener('click', () => {
+            allPhotos.forEach(photo => selectedPhotos.add(photo));
+            document.querySelectorAll('.photo-item input[type="checkbox"]').forEach(cb => {
+                cb.checked = true;
+            });
+            updateUI();
+        });
+
+        btnDeselectAll.addEventListener('click', () => {
+            selectedPhotos.clear();
+            document.querySelectorAll('.photo-item input[type="checkbox"]').forEach(cb => {
+                cb.checked = false;
+            });
+            updateUI();
+        });
+
+        btnSendToAgent.addEventListener('click', async () => {
+            if (selectedPhotos.size === 0) return;
+
+            const selectedArray = Array.from(selectedPhotos);
+            const imagePaths = selectedArray.map(p => `/home/ldl/project/south-building/images/${p}`);
+
+            showLoading('正在发送图片到 Agent...');
+
+            try {
+                const sessionResponse = await fetch(
+                    `${INSPECTION_AGENT_URL}/apps/inspectionAgent/users/web_user/sessions`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            session_id: `inspection_${Date.now()}`
+                        })
+                    }
+                );
+
+                if (!sessionResponse.ok) {
+                    throw new Error(`创建 Session 失败: ${sessionResponse.status}`);
+                }
+
+                const session = await sessionResponse.json();
+
+                const prompt = `请分析以下 ${selectedArray.length} 张社区巡检图片。
+请首先使用 upload_images 工具加载这些图片路径：
+${JSON.stringify({ paths: imagePaths }, null, 2)}
+
+然后对每张图片进行问题识别，调用 annotate_image 工具标注问题，最后生成巡检报告。`;
+
+                const runResponse = await fetch(`${INSPECTION_AGENT_URL}/run`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        app_name: 'inspectionAgent',
+                        user_id: 'web_user',
+                        session_id: session.id,
+                        new_message: {
+                            role: 'user',
+                            parts: [{ text: prompt }]
+                        }
+                    })
+                });
+
+                if (!runResponse.ok) {
+                    throw new Error(`Agent 执行失败: ${runResponse.status}`);
+                }
+
+                hideLoading();
+                showToast(`已发送 ${selectedArray.length} 张图片给 Agent 分析，请查看右侧 AI 面板`);
+
+                resultArea.classList.add('visible');
+                resultPlaceholder.style.display = 'none';
+                resultsContainer.classList.add('visible');
+
+                resultsContainer.innerHTML = `
+                    <div class="result-item">
+                        <div class="result-item-header">
+                            <span class="result-item-title">已发送 ${selectedArray.length} 张图片给 Agent 分析</span>
+                            <span style="color: #4CAF50; font-size: 12px;">✓ 已提交</span>
+                        </div>
+                        <p style="margin-top: 8px; color: #666; font-size: 13px;">
+                            Agent 正在处理中，请查看右侧 AI 面板查看分析进度和结果。
+                        </p>
+                        <div class="comparison-view">
+                            ${selectedArray.slice(0, 4).map(photo => `
+                                <div class="comparison-item">
+                                    <div class="comparison-label">${photo}</div>
+                                    <img class="comparison-img" src="${IMAGES_BASE_URL}/${photo}">
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="legend" style="margin-top: 16px;">
+                            <h4>标注颜色说明:</h4>
+                            <div class="legend-item"><span class="legend-color" style="background: #ff0000;"></span> 安全问题 (safety)</div>
+                            <div class="legend-item"><span class="legend-color" style="background: #00b400;"></span> 环境问题 (environment)</div>
+                            <div class="legend-item"><span class="legend-color" style="background: #0064ff;"></span> 基础设施 (infrastructure)</div>
+                            <div class="legend-item"><span class="legend-color" style="background: #b400b4;"></span> 其他 (other)</div>
+                        </div>
+                    </div>
+                `;
+
+            } catch (error) {
+                hideLoading();
+                showToast('发送失败: ' + error.message);
+                console.error('Send to agent error:', error);
+            }
+        });
+
+        loadPhotoList();
+    </script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+{
+  "name": "新建项目-20260202",
+  "project_id": "56afef91-e854-4aae-a8f9-75eb72039f25",
+  "user_id": "888958f3-aa27-42f2-bd0c-eef50853fa0a",
+  "captured_at": "2008-09-21T14:53:11.000Z",
+  "data_type": "normal",
+  "status": "complete",
+  "metadata": {
+    "groups": [
+      {
+        "id": "annotation",
+        "type": "annotation",
+        "i18nKey": "annotation",
+        "collapsed": false,
+        "visible": true,
+        "opacity": 1,
+        "name": "标注"
+      },
+      {
+        "id": "output",
+        "type": "output",
+        "i18nKey": "result_layer",
+        "collapsed": false,
+        "visible": true,
+        "opacity": 1,
+        "name": "成果图层"
+      },
+      {
+        "id": "dataset",
+        "type": "dataset",
+        "i18nKey": "data_set",
+        "collapsed": false,
+        "visible": true,
+        "opacity": 1,
+        "name": "数据集"
+      }
+    ],
+    "photoPos": null,
+    "showROI": true,
+    "showBlock": true,
+    "environment": {
+      "platform": "MipMap Desktop",
+      "appVersion": "3.0.0",
+      "sdkVersion": "5.0.0.9",
+      "protoVersion": "1.0"
+    },
+    "runningStatus": {
+      "runType": "full",
+      "currentRunType": 2
+    }
+  },
+  "params": {
+    "type": "rgb",
+    "at_mode": "normal",
+    "reconstruct_mode": "standalone",
+    "resolution_level": 2,
+    "roi": null,
+    "mesh_decimate_ratio": 1,
+    "remove_small_islands": false,
+    "machine_learning": false,
+    "lidar_mesh_fineness": 0.05,
+    "reconstruct_2d": {
+      "enable": false,
+      "coordinate_system": "",
+      "build_overview": false,
+      "cut_frame_2d": false,
+      "cut_frame_width": 4096,
+      "gsd_mode": "auto",
+      "dom_gsd": 0
+    },
+    "reconstruct_3d": {
+      "enable": true,
+      "outputs": [
+        "3d_tiles",
+        "osgb",
+        "pc_pnts",
+        "las",
+        "gs_ply",
+        "gs_sog_tiles",
+        "obj",
+        "ply"
+      ],
+      "coordinate_system": ""
+    }
+  },
+  "task_id": "0d50ff67-c5bd-49fc-8ce5-bcbd8191ba8c",
+  "createdAt": "2026-04-16T11:55:00+08:00",
+  "updatedAt": "2026-04-16T12:00:34+08:00",
+  "started_at": "2026-04-16T11:55:00+08:00",
+  "completed_at": "2026-04-16T12:00:34+08:00"
+}

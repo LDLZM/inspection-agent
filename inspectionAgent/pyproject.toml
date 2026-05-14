@@ -1,0 +1,15 @@
+[project]
+name = "community-inspection"
+version = "0.1.0"
+description = "社区巡检多智能体系统 - Community Inspection Multi-Agent System based on ADK"
+requires-python = ">=3.10"
+dependencies = [
+    "google-adk>=1.0.0",
+    "litellm>=1.60.0",
+    "Pillow>=10.0.0",
+    "python-dotenv>=1.0.0",
+]
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"

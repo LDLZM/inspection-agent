@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environment
+.venv/
+venv/
+
+# Environment variables (contains sensitive keys)
+.env
+.env.*
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+Zone.Identifier
+*:Zone.Identifier
+
+# Ruff
+.ruff_cache/
+
+# ADK artifacts
+.adk/artifacts/
+
+# Backup directories
+*- 副本/
+*copy/
+
+# PDF files
+*.pdf
+*.pdf:Zone.Identifier
+
+# Images
+*.png
+
+# Session data
+session.db
+
+# GSD planning directory
+gsd/
+
+# Inspection output
+inspectionAgent/output/

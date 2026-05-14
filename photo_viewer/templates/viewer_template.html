@@ -1,0 +1,2095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Photo Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow: hidden;
+        }
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        #mode-toolbar {
+            position: absolute;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 200;
+            display: flex;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            padding: 8px 12px;
+        }
+        .mode-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s;
+            background: #f0f0f0;
+            color: #666;
+        }
+        .mode-btn:hover {
+            background: #e0e0e0;
+        }
+        .mode-btn.active {
+            background: #2196f3;
+            color: white;
+        }
+        .mode-btn.eraser.active {
+            background: #ff9800;
+        }
+        .mode-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        #brush-toolbar {
+            display: none;
+            gap: 8px;
+            margin-left: 12px;
+            padding-left: 12px;
+            border-left: 1px solid #ddd;
+        }
+        #brush-toolbar.visible {
+            display: flex;
+        }
+        #sidebar {
+            position: absolute;
+            top: 70px;
+            left: 16px;
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            overflow: hidden;
+            width: 280px;
+            max-height: calc(100vh - 120px);
+            display: flex;
+            flex-direction: column;
+        }
+        #sidebar-header {
+            padding: 12px 16px;
+            background: #f8f8f8;
+            border-bottom: 1px solid #eee;
+            font-weight: 600;
+            color: #333;
+        }
+        #photo-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+        .photo-item {
+            padding: 10px 16px;
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .photo-item:hover {
+            background: #f5f5f5;
+        }
+        .photo-item.active {
+            background: #e3f2fd;
+            border-left: 3px solid #2196f3;
+        }
+        .photo-item-name {
+            font-size: 13px;
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 4px;
+        }
+        .photo-item-pos {
+            font-size: 11px;
+            color: #888;
+            font-family: monospace;
+        }
+        #info-panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            padding: 16px;
+            margin: 16px;
+            margin-top: 70px;
+            position: absolute;
+            top: 0;
+            right: 16px;
+            z-index: 100;
+            min-width: 200px;
+            max-width: 280px;
+        }
+        #photo-thumbnail {
+            width: 100%;
+            max-height: 200px;
+            object-fit: contain;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            background: #eee;
+        }
+        #photo-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        #camera-position {
+            font-size: 12px;
+            color: #666;
+            line-height: 1.5;
+        }
+        #camera-position span {
+            font-family: monospace;
+            background: #f5f5f5;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-right: 4px;
+        }
+        #brush-result-panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            padding: 16px;
+            margin: 16px;
+            margin-top: 70px;
+            position: absolute;
+            top: 0;
+            right: 16px;
+            z-index: 100;
+            min-width: 200px;
+            max-width: 280px;
+            display: none;
+        }
+        #brush-result-panel.visible {
+            display: block;
+        }
+        #brush-result-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 12px;
+        }
+        .brush-photo-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .brush-photo-item:last-child {
+            border-bottom: none;
+        }
+        .brush-photo-thumb {
+            width: 60px;
+            height: 45px;
+            object-fit: cover;
+            border-radius: 4px;
+            background: #eee;
+        }
+        .brush-photo-info {
+            flex: 1;
+        }
+        .brush-photo-name {
+            font-size: 12px;
+            font-weight: 500;
+            color: #333;
+        }
+        .brush-photo-count {
+            font-size: 11px;
+            color: #888;
+        }
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: #666;
+            z-index: 300;
+        }
+        #loading .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        #controls-hint {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.6);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            z-index: 100;
+        }
+        #error-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #fee;
+            border: 1px solid #fcc;
+            color: #c00;
+            padding: 20px 30px;
+            border-radius: 8px;
+            display: none;
+            text-align: center;
+            z-index: 400;
+        }
+        #brush-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 150;
+            cursor: crosshair;
+        }
+        #brush-canvas.active {
+            pointer-events: auto;
+        }
+
+        #ai-panel {
+            position: absolute;
+            top: 70px;
+            right: 16px;
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            width: 550px;
+            height: calc(100vh - 120px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: width 0.3s ease, height 0.3s ease;
+        }
+        #ai-panel.collapsed {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+        }
+        #ai-panel-header {
+            padding: 12px 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            min-height: 48px;
+        }
+        #ai-panel.collapsed #ai-panel-header {
+            justify-content: center;
+            padding: 12px;
+        }
+        #ai-panel-title {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        #ai-panel.collapsed #ai-panel-title {
+            display: none;
+        }
+        #ai-toggle-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: background 0.2s;
+        }
+        #ai-toggle-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+        #ai-panel.collapsed #ai-toggle-btn {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        #ai-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        #ai-panel.collapsed #ai-messages {
+            display: none;
+        }
+        .ai-welcome {
+            text-align: center;
+            color: #888;
+            padding: 40px 20px;
+        }
+        .ai-welcome p {
+            margin: 0;
+        }
+        #ai-loading {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 16px;
+            color: #666;
+            background: #f5f5f5;
+            border-top: 1px solid #eee;
+        }
+        #ai-loading.visible {
+            display: flex;
+        }
+        .ai-spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #ddd;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: ai-spin 0.8s linear infinite;
+        }
+        @keyframes ai-spin {
+            to { transform: rotate(360deg); }
+        }
+        .message {
+            padding: 12px 16px;
+            border-radius: 12px;
+            line-height: 1.5;
+            max-width: 90%;
+            animation: message-appear 0.3s ease;
+        }
+        @keyframes message-appear {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .message.user {
+            background: #e3f2fd;
+            color: #1565c0;
+            margin-left: auto;
+            border-bottom-right-radius: 4px;
+        }
+        .message.agent {
+            background: #f5f5f5;
+            color: #333;
+            margin-right: auto;
+            border-bottom-left-radius: 4px;
+        }
+        .message .message-role {
+            font-size: 11px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            opacity: 0.7;
+        }
+        .message.user .message-role {
+            color: #1565c0;
+            text-align: right;
+        }
+        .message.agent .message-role {
+            color: #667eea;
+        }
+        .message .message-content {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+        }
+        .message .tool-call {
+            margin-top: 8px;
+            padding: 8px 12px;
+            background: #fff3e0;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #e65100;
+            border-left: 3px solid #ff9800;
+        }
+        .message .tool-call .tool-name {
+            font-weight: 600;
+        }
+        .message .tool-call .tool-args {
+            margin-top: 4px;
+            font-family: monospace;
+            font-size: 11px;
+            color: #666;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .message .annotation-result {
+            margin-top: 12px;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .message .annotation-result img {
+            width: 100%;
+            display: block;
+        }
+        .message .annotation-result .result-label {
+            padding: 8px;
+            background: #f5f5f5;
+            font-size: 12px;
+            color: #666;
+        }
+        .message .report-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 12px;
+            padding: 10px 16px;
+            background: linear-gradient(135deg, #1a237e, #283593);
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            transition: opacity 0.2s;
+        }
+        .message .report-link:hover {
+            opacity: 0.85;
+        }
+
+        /* Inspection Mode Styles */
+        #inspection-panel {
+            position: absolute;
+            top: 70px;
+            left: 16px;
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            overflow: hidden;
+            width: 300px;
+            max-height: calc(100vh - 120px);
+            display: none;
+            flex-direction: column;
+        }
+        #inspection-panel.visible {
+            display: flex;
+        }
+        #inspection-header {
+            padding: 12px 16px;
+            background: #f8f8f8;
+            border-bottom: 1px solid #eee;
+            font-weight: 600;
+            color: #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #inspection-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+        .inspection-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.15s;
+            border: 1px solid transparent;
+        }
+        .inspection-item:hover {
+            background: #f0f0f0;
+        }
+        .inspection-item.selected {
+            background: #e3f2fd;
+            border-color: #2196f3;
+        }
+        .inspection-item input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: #2196f3;
+        }
+        .inspection-thumb {
+            width: 50px;
+            height: 38px;
+            object-fit: cover;
+            border-radius: 4px;
+            background: #eee;
+        }
+        .inspection-name {
+            font-size: 12px;
+            font-weight: 500;
+            color: #333;
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        #inspection-input-area {
+            padding: 12px 16px 0 16px;
+        }
+        #inspection-prompt {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            resize: none;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+        }
+        #inspection-prompt:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        #inspection-prompt::placeholder {
+            color: #aaa;
+        }
+        #inspection-actions {
+            padding: 12px 16px;
+            background: #f8f8f8;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 8px;
+        }
+        #inspection-actions .action-btn {
+            flex: 1;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+        .action-btn.primary {
+            background: #2196f3;
+            color: white;
+        }
+        .action-btn.primary:hover {
+            background: #1976d2;
+        }
+        .action-btn.primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .action-btn.secondary {
+            background: #f0f0f0;
+            color: #666;
+        }
+        .action-btn.secondary:hover {
+            background: #e0e0e0;
+        }
+        #inspection-info {
+            padding: 8px 16px;
+            background: #f8f8f8;
+            font-size: 12px;
+            color: #888;
+            text-align: center;
+        }
+        #3d-container {
+            transition: opacity 0.3s;
+        }
+        #3d-container.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        /* Project Setup Overlay */
+        #setup-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #setup-overlay.hidden { display: none; }
+        #setup-box {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 36px 40px;
+            width: 640px;
+            max-width: 90vw;
+        }
+        #setup-box h2 {
+            margin: 0 0 8px 0;
+            font-size: 22px;
+            color: #333;
+        }
+        #setup-box .subtitle {
+            color: #888;
+            font-size: 13px;
+            margin-bottom: 24px;
+        }
+        .setup-field {
+            margin-bottom: 16px;
+        }
+        .setup-field label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 6px;
+        }
+        .setup-field .input-row {
+            display: flex;
+            gap: 8px;
+        }
+        .setup-field input[type="text"] {
+            flex: 1;
+            padding: 10px 14px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: monospace;
+            transition: border-color 0.2s;
+        }
+        .setup-field input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .browse-btn {
+            padding: 10px 16px;
+            background: #f0f0f0;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            white-space: nowrap;
+            transition: background 0.2s;
+        }
+        .browse-btn:hover { background: #e0e0e0; }
+        #setup-error {
+            color: #c00;
+            font-size: 13px;
+            margin-bottom: 12px;
+            display: none;
+        }
+        #setup-load-btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        #setup-load-btn:hover { opacity: 0.9; }
+        #setup-load-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Browse modal */
+        #browse-modal {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 10000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        #browse-modal.visible { display: flex; }
+        #browse-box {
+            background: white;
+            border-radius: 12px;
+            width: 520px;
+            max-width: 90vw;
+            max-height: 70vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        #browse-header {
+            padding: 14px 20px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #browse-path {
+            font-size: 13px;
+            font-family: monospace;
+            color: #555;
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        #browse-close {
+            background: none; border: none; font-size: 20px;
+            cursor: pointer; color: #999; padding: 0 4px;
+        }
+        #browse-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+        .browse-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background 0.15s;
+        }
+        .browse-item:hover { background: #f0f0f0; }
+        .browse-item .icon { font-size: 16px; }
+        .browse-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .browse-item.dir .name { font-weight: 500; }
+        #browse-actions {
+            padding: 12px 20px;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+        #browse-actions button {
+            padding: 8px 20px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        #browse-select-btn {
+            background: #667eea;
+            color: white;
+        }
+        #browse-cancel-btn {
+            background: #f0f0f0;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <!-- ========== Project Setup Overlay ========== -->
+    <div id="setup-overlay">
+        <div id="setup-box">
+            <h2>3D Photo Viewer</h2>
+            <div class="subtitle">选择项目文件路径以加载3D模型和相机数据</div>
+
+            <div class="setup-field">
+                <label>mvs.xml 文件路径</label>
+                <div class="input-row">
+                    <input type="text" id="input-mvs-xml" placeholder="/path/to/mvs.xml" value="/home/ldl/project/mipmap_project/result/AT/mvs.xml">
+                    <button class="browse-btn" onclick="openBrowse('input-mvs-xml', 'file')">浏览</button>
+                </div>
+            </div>
+
+            <div class="setup-field">
+                <label>照片目录 (images)</label>
+                <div class="input-row">
+                    <input type="text" id="input-images-dir" placeholder="/path/to/images" value="/home/ldl/project/south-building/images">
+                    <button class="browse-btn" onclick="openBrowse('input-images-dir', 'dir')">浏览</button>
+                </div>
+            </div>
+
+            <div class="setup-field">
+                <label>3D模型目录 (MipModel)</label>
+                <div class="input-row">
+                    <input type="text" id="input-model-path" placeholder="/path/to/MipModel" value="/home/ldl/project/mipmap_project/result/3D/model-obj/Data/MipModel">
+                    <button class="browse-btn" onclick="openBrowse('input-model-path', 'dir')">浏览</button>
+                </div>
+            </div>
+
+            <div id="setup-error"></div>
+            <button id="setup-load-btn" onclick="loadProject()">加载项目</button>
+        </div>
+    </div>
+
+    <!-- ========== Browse Modal ========== -->
+    <div id="browse-modal">
+        <div id="browse-box">
+            <div id="browse-header">
+                <span id="browse-path">/</span>
+                <button id="browse-close" onclick="closeBrowse()">&times;</button>
+            </div>
+            <div id="browse-list"></div>
+            <div id="browse-actions">
+                <button id="browse-cancel-btn" onclick="closeBrowse()">取消</button>
+                <button id="browse-select-btn" onclick="confirmBrowse()">选择当前路径</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="container">
+        <div id="3d-container">
+        <div id="loading" style="display:none;">
+            <div class="spinner"></div>
+            <div>Loading 3D Model...</div>
+        </div>
+        <div id="error-message"></div>
+
+        <div id="mode-toolbar">
+            <button class="mode-btn active" id="btn-camera-list">相机列表</button>
+            <button class="mode-btn" id="btn-brush">刷子选择</button>
+            <div id="brush-tools" style="display:none;margin-left:12px;padding-left:12px;border-left:1px solid #ddd;">
+                <button class="mode-btn active" id="btn-brush-add">画笔</button>
+                <button class="mode-btn" id="btn-brush-erase">橡皮擦</button>
+                <button class="mode-btn" id="btn-brush-clear">清除</button>
+                <button class="mode-btn" id="btn-move-mode">移动</button>
+            </div>
+            <div style="margin-left:12px;padding-left:12px;border-left:1px solid #ddd;">
+                <button class="mode-btn" id="btn-inspection">巡检标注</button>
+            </div>
+        </div>
+
+        <div id="sidebar">
+            <div id="sidebar-header">Cameras (<span id="camera-count">0</span>)</div>
+            <div id="photo-list"></div>
+        </div>
+
+        <div id="inspection-panel">
+            <div id="inspection-header">
+                <span>巡检图片</span>
+                <span id="inspection-count">0 张</span>
+            </div>
+            <div id="inspection-list"></div>
+            <div id="inspection-info">已选择 0 张图片</div>
+            <div id="inspection-input-area">
+                <textarea id="inspection-prompt" placeholder="输入自定义指令（可选）..." rows="2"></textarea>
+            </div>
+            <div id="inspection-actions">
+                <button class="action-btn secondary" id="btn-select-all">全选</button>
+                <button class="action-btn secondary" id="btn-clear-selection">清空</button>
+                <button class="action-btn primary" id="btn-send-inspection" disabled>发送给 Agent</button>
+            </div>
+        </div>
+
+        <div id="info-panel">
+            <img id="photo-thumbnail" src="" alt="photo">
+            <div id="photo-name">-</div>
+            <div id="camera-position">
+                Camera Position:<br>
+                X: <span>-</span><br>
+                Y: <span>-</span><br>
+                Z: <span>-</span>
+            </div>
+        </div>
+
+        <div id="brush-result-panel">
+            <div id="brush-result-title">支持此区域的照片</div>
+            <div id="brush-photo-list"></div>
+        </div>
+
+        <canvas id="brush-canvas"></canvas>
+
+        <div id="controls-hint">Left-click marker: Select camera | Left-click model: Rotate | Right-click: Pan | Scroll: Zoom</div>
+        </div>
+
+        <div id="ai-panel">
+            <div id="ai-panel-header">
+                <span id="ai-panel-title">AI 巡检助手</span>
+                <button id="ai-toggle-btn">−</button>
+            </div>
+            <div id="ai-messages">
+                <div class="ai-welcome">
+                    <p>请在左侧选择巡检图片，点击"发送给 Agent"开始分析</p>
+                </div>
+            </div>
+            <div id="ai-loading" class="hidden">
+                <div class="ai-spinner"></div>
+                <span>AI 分析中...</span>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+        import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
+
+        let CAMERAS_DATA = [];
+        let PROJECT_MODEL_PATH = '';
+        let PROJECT_IMAGES_BASE_URL = '';
+        let PROJECT_TIE_POINTS_URL = '';
+        let PROJECT_IMAGES_DIR = '';
+        const CONTAINER = document.getElementById('container');
+        const LOADING = document.getElementById('loading');
+        const ERROR_MSG = document.getElementById('error-message');
+        const PHOTO_LIST = document.getElementById('photo-list');
+        const INFO_PANEL = document.getElementById('info-panel');
+        const PHOTO_NAME_EL = document.getElementById('photo-name');
+        const PHOTO_THUMBNAIL_EL = document.getElementById('photo-thumbnail');
+        const CAMERA_POS_EL = document.getElementById('camera-position');
+        const BRUSH_RESULT_PANEL = document.getElementById('brush-result-panel');
+        const BRUSH_PHOTO_LIST = document.getElementById('brush-photo-list');
+        const BRUSH_CANVAS = document.getElementById('brush-canvas');
+        const BTN_CAMERA_LIST = document.getElementById('btn-camera-list');
+        const BTN_BRUSH = document.getElementById('btn-brush');
+        const INSPECTION_AGENT_URL = 'http://localhost:8000';
+
+        let scene, camera, renderer, controls;
+        let frustumGroup;
+        let cameraMarkers = [];
+        let currentCameraIndex = 0;
+        let modelMesh = null;
+        let modelMeshes = [];
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        let currentMode = 'camera';
+        let brushTool = 'add';
+        let tiePointsData = null;
+        let isBrushDrawing = false;
+        let selectedFaces = new Set();
+        const BRUSH_RADIUS = 20;
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf0f0f0);
+
+            camera = new THREE.PerspectiveCamera(
+                60,
+                window.innerWidth / window.innerHeight,
+                0.1,
+                1000
+            );
+            const initCam = CAMERAS_DATA[0];
+            camera.position.set(
+                initCam ? initCam.position[0] : 0,
+                initCam ? initCam.position[1] : 0,
+                initCam ? initCam.position[2] : 0
+            );
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            CONTAINER.appendChild(renderer.domElement);
+
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.target.set(
+                initCam ? initCam.look_at[0] : 0,
+                initCam ? initCam.look_at[1] : 0,
+                initCam ? initCam.look_at[2] : 0
+            );
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(50, 50, 50);
+            scene.add(directionalLight);
+
+            loadModel();
+            createCameraMarkers();
+            buildPhotoList();
+            selectCamera(0);
+            initBrushCanvas();
+            initModeButtons();
+            animate();
+        }
+
+        function loadModel() {
+            const mtlLoader = new MTLLoader();
+            mtlLoader.setPath(PROJECT_MODEL_PATH);
+            mtlLoader.load('MipModel.mtl', (materials) => {
+                materials.preload();
+                const objLoader = new OBJLoader();
+                objLoader.setMaterials(materials);
+                objLoader.setPath(PROJECT_MODEL_PATH);
+                objLoader.load('MipModel.obj',
+                    (object) => {
+                        modelMesh = object;
+                        modelMeshes = [];
+                        object.traverse((child) => {
+                            if (child.isMesh) {
+                                modelMeshes.push(child);
+                            }
+                        });
+                        scene.add(object);
+                        fitCameraToModel(object);
+                        LOADING.style.display = 'none';
+                    },
+                    undefined,
+                    (error) => {
+                        showError('Failed to load 3D model: ' + error);
+                    }
+                );
+            },
+            undefined,
+            (error) => {
+                showError('Failed to load materials: ' + error);
+            });
+        }
+
+        function fitCameraToModel(model) {
+            const box = new THREE.Box3().setFromObject(model);
+            const center = box.getCenter(new THREE.Vector3());
+            const size = box.getSize(new THREE.Vector3());
+
+            const maxDim = Math.max(size.x, size.y, size.z);
+            const fov = camera.fov * (Math.PI / 180);
+            let cameraZ = Math.abs(maxDim / 2 / Math.tan(fov / 2));
+            cameraZ *= 2;
+
+            camera.position.set(
+                center.x + cameraZ * 0.3,
+                center.y + cameraZ * 0.5,
+                center.z + cameraZ * 0.8
+            );
+            controls.target.copy(center);
+            controls.update();
+        }
+
+        function createCameraMarkers() {
+            frustumGroup = new THREE.Group();
+
+            CAMERAS_DATA.forEach((cam, index) => {
+                const camPos = new THREE.Vector3(cam.position[0], cam.position[1], cam.position[2]);
+                const lookAt = new THREE.Vector3(cam.look_at[0], cam.look_at[1], cam.look_at[2]);
+                const direction = lookAt.clone().sub(camPos).normalize();
+
+                const arrowLength = 2;
+                const color = index === 0 ? 0xff6600 : 0x2196f3;
+                const arrow = new THREE.ArrowHelper(direction, camPos, arrowLength, color, 0.6, 0.3);
+                arrow.userData = { cameraIndex: index };
+                frustumGroup.add(arrow);
+
+                const markerGeometry = new THREE.SphereGeometry(0.3, 16, 16);
+                const markerMaterial = new THREE.MeshBasicMaterial({ color: color });
+                const marker = new THREE.Mesh(markerGeometry, markerMaterial);
+                marker.position.copy(camPos);
+                marker.userData = { cameraIndex: index };
+                frustumGroup.add(marker);
+                cameraMarkers.push(marker);
+            });
+
+            scene.add(frustumGroup);
+        }
+
+        function buildPhotoList() {
+            PHOTO_LIST.innerHTML = '';
+            CAMERAS_DATA.forEach((cam, index) => {
+                const item = document.createElement('div');
+                item.className = 'photo-item' + (index === 0 ? ' active' : '');
+                item.innerHTML = `
+                    <div class="photo-item-name">${cam.name}</div>
+                    <div class="photo-item-pos">${cam.position[0].toFixed(1)}, ${cam.position[1].toFixed(1)}, ${cam.position[2].toFixed(1)}</div>
+                `;
+                item.addEventListener('click', () => {
+                    if (currentMode === 'camera') {
+                        selectCamera(index);
+                    }
+                });
+                PHOTO_LIST.appendChild(item);
+            });
+        }
+
+        function selectCamera(index) {
+            currentCameraIndex = index;
+            const cam = CAMERAS_DATA[index];
+
+            cameraMarkers.forEach((marker, i) => {
+                const color = i === index ? 0xff6600 : 0x2196f3;
+                marker.material.color.setHex(color);
+            });
+
+            document.querySelectorAll('.photo-item').forEach((item, i) => {
+                item.classList.toggle('active', i === index);
+            });
+
+            PHOTO_NAME_EL.textContent = cam.name;
+            PHOTO_THUMBNAIL_EL.src = cam.photo_url;
+            const posSpans = CAMERA_POS_EL.querySelectorAll('span');
+            posSpans[0].textContent = cam.position[0].toFixed(2);
+            posSpans[1].textContent = cam.position[1].toFixed(2);
+            posSpans[2].textContent = cam.position[2].toFixed(2);
+        }
+
+        function initBrushCanvas() {
+            const ctx = BRUSH_CANVAS.getContext('2d');
+
+            BRUSH_CANVAS.width = window.innerWidth;
+            BRUSH_CANVAS.height = window.innerHeight;
+
+            window.addEventListener('resize', () => {
+                BRUSH_CANVAS.width = window.innerWidth;
+                BRUSH_CANVAS.height = window.innerHeight;
+            });
+
+            BRUSH_CANVAS.addEventListener('mousedown', onBrushMouseDown);
+            BRUSH_CANVAS.addEventListener('mousemove', onBrushMouseMove);
+            BRUSH_CANVAS.addEventListener('mouseup', onBrushMouseUp);
+            BRUSH_CANVAS.addEventListener('mouseleave', onBrushMouseUp);
+        }
+
+        function initModeButtons() {
+            BTN_CAMERA_LIST.addEventListener('click', () => setMode('camera'));
+            BTN_BRUSH.addEventListener('click', () => setMode('brush'));
+            document.getElementById('btn-brush-add').addEventListener('click', () => {
+                setActiveTool('add');
+                setMode('brush');
+            });
+            document.getElementById('btn-brush-erase').addEventListener('click', () => setActiveTool('erase'));
+            document.getElementById('btn-brush-clear').addEventListener('click', () => clearBrushSelection());
+            document.getElementById('btn-move-mode').addEventListener('click', () => {
+                setMode('move');
+            });
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+
+            BTN_CAMERA_LIST.classList.toggle('active', mode === 'camera');
+            BTN_BRUSH.classList.toggle('active', mode === 'brush' || mode === 'move');
+
+            const brushTools = document.getElementById('brush-tools');
+
+            if (mode === 'camera') {
+                controls.enabled = true;
+                BRUSH_CANVAS.classList.remove('active');
+                BRUSH_RESULT_PANEL.classList.remove('visible');
+                INFO_PANEL.style.display = 'block';
+                frustumGroup.visible = true;
+                brushTools.style.display = 'none';
+                brushTool = 'add';
+                setActiveTool('add');
+            } else if (mode === 'brush') {
+                controls.enabled = false;
+                BRUSH_CANVAS.classList.add('active');
+                BRUSH_RESULT_PANEL.classList.add('visible');
+                INFO_PANEL.style.display = 'none';
+                frustumGroup.visible = false;
+                brushTools.style.display = 'flex';
+                brushTool = 'add';
+                setActiveTool('add');
+            } else if (mode === 'move') {
+                controls.enabled = true;
+                BRUSH_CANVAS.classList.remove('active');
+                BRUSH_RESULT_PANEL.classList.add('visible');
+                INFO_PANEL.style.display = 'none';
+                frustumGroup.visible = false;
+                brushTools.style.display = 'flex';
+                brushTool = 'move';
+                setActiveTool('move');
+            }
+        }
+
+        function setActiveTool(tool) {
+            brushTool = tool;
+            document.getElementById('btn-brush-add').classList.toggle('active', tool === 'add');
+            document.getElementById('btn-brush-erase').classList.toggle('active', tool === 'erase');
+            document.getElementById('btn-move-mode').classList.toggle('active', tool === 'move');
+        }
+
+        function onBrushMouseDown(event) {
+            if (currentMode !== 'brush') return;
+            if (event.button !== 0) return;
+            isBrushDrawing = true;
+            if (brushTool === 'add') {
+                // Don't clear on add
+            } else {
+                // Erase mode: remove faces
+            }
+            performBrushStroke(event);
+        }
+
+        function onBrushMouseMove(event) {
+            if (!isBrushDrawing || currentMode !== 'brush') return;
+            performBrushStroke(event);
+        }
+
+        function onBrushMouseUp() {
+            if (isBrushDrawing) {
+                isBrushDrawing = false;
+                if (selectedFaces.size > 0) {
+                    computeBrushResult();
+                }
+            }
+        }
+
+        function performBrushStroke(event) {
+            const rect = BRUSH_CANVAS.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+
+            if (modelMeshes.length === 0) return;
+
+            const intersects = raycaster.intersectObjects(modelMeshes, false);
+
+            if (intersects.length > 0) {
+                const hit = intersects[0];
+                const faceIndex = hit.faceIndex;
+                if (faceIndex !== undefined) {
+                    const faceKey = `${hit.object.uuid}_${faceIndex}`;
+                    if (brushTool === 'add') {
+                        selectedFaces.add({
+                            mesh: hit.object,
+                            faceIndex: faceIndex,
+                            key: faceKey
+                        });
+                    } else {
+                        // Erase: find and remove matching face
+                        for (const item of selectedFaces) {
+                            if (item.key === faceKey) {
+                                selectedFaces.delete(item);
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                const ctx = BRUSH_CANVAS.getContext('2d');
+                if (brushTool === 'erase') {
+                    ctx.globalCompositeOperation = 'destination-out';
+                    ctx.beginPath();
+                    ctx.arc(x, y, BRUSH_RADIUS, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalCompositeOperation = 'source-over';
+                } else {
+                    ctx.fillStyle = 'rgba(33, 150, 243, 0.4)';
+                    ctx.beginPath();
+                    ctx.arc(x, y, BRUSH_RADIUS, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        function clearBrushSelection() {
+            selectedFaces.clear();
+            const ctx = BRUSH_CANVAS.getContext('2d');
+            ctx.clearRect(0, 0, BRUSH_CANVAS.width, BRUSH_CANVAS.height);
+            BRUSH_PHOTO_LIST.innerHTML = '';
+        }
+
+        function computeBrushResult() {
+            if (!tiePointsData || selectedFaces.size === 0) return;
+
+            const facePhotoCounts = {};
+
+            if (modelMeshes.length === 0) return;
+
+            selectedFaces.forEach(({mesh, faceIndex}) => {
+                const geometry = mesh.geometry;
+                if (!geometry || !geometry.attributes.position) return;
+
+                const position = geometry.attributes.position;
+                const isIndexed = geometry.index !== null;
+
+                let vertIndices;
+
+                if (isIndexed) {
+                    vertIndices = [
+                        geometry.index.getX(faceIndex * 3),
+                        geometry.index.getX(faceIndex * 3 + 1),
+                        geometry.index.getX(faceIndex * 3 + 2)
+                    ];
+                } else {
+                    vertIndices = [
+                        faceIndex * 3,
+                        faceIndex * 3 + 1,
+                        faceIndex * 3 + 2
+                    ];
+                }
+
+                vertIndices.forEach(vi => {
+                    const vx = position.getX(vi);
+                    const vy = position.getY(vi);
+                    const vz = position.getZ(vi);
+
+                    const nearest = findNearestTiePoint(vx, vy, vz);
+                    if (nearest) {
+                        nearest.photo_ids.forEach(pid => {
+                            facePhotoCounts[pid] = (facePhotoCounts[pid] || 0) + 1;
+                        });
+                    }
+                });
+            });
+
+            const sortedPhotos = Object.entries(facePhotoCounts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 3);
+
+            renderBrushResults(sortedPhotos);
+        }
+
+        function findNearestTiePoint(x, y, z) {
+            if (!tiePointsData || !tiePointsData.tie_points) return null;
+
+            let minDist = Infinity;
+            let nearest = null;
+
+            for (const tp of tiePointsData.tie_points) {
+                const dx = tp.position[0] - x;
+                const dy = tp.position[1] - y;
+                const dz = tp.position[2] - z;
+                const dist = dx * dx + dy * dy + dz * dz;
+
+                if (dist < minDist) {
+                    minDist = dist;
+                    nearest = tp;
+                }
+            }
+
+            return nearest;
+        }
+
+        function renderBrushResults(sortedPhotos) {
+            BRUSH_PHOTO_LIST.innerHTML = '';
+
+            if (sortedPhotos.length === 0) {
+                BRUSH_PHOTO_LIST.innerHTML = '<div style="color:#888;font-size:12px;">未找到匹配的照片</div>';
+                return;
+            }
+
+            sortedPhotos.forEach(([photoId, count]) => {
+                const photoName = tiePointsData.photo_id_map[photoId];
+                if (!photoName) return;
+
+                const item = document.createElement('div');
+                item.className = 'brush-photo-item';
+                item.innerHTML = `
+                    <img class="brush-photo-thumb" src="${PROJECT_IMAGES_BASE_URL}${photoName}" onerror="this.style.display='none'">
+                    <div class="brush-photo-info">
+                        <div class="brush-photo-name">${photoName}</div>
+                        <div class="brush-photo-count">匹配 ${count} 个点</div>
+                    </div>
+                `;
+                BRUSH_PHOTO_LIST.appendChild(item);
+            });
+        }
+
+        function loadTiePointsData() {
+            return fetch(PROJECT_TIE_POINTS_URL)
+                .then(res => res.json())
+                .then(data => {
+                    tiePointsData = data;
+                    console.log('TiePoints loaded:', data.count, 'points');
+                })
+                .catch(err => {
+                    console.error('Failed to load tie points:', err);
+                });
+        }
+
+        function showError(message) {
+            LOADING.style.display = 'none';
+            ERROR_MSG.style.display = 'block';
+            ERROR_MSG.innerHTML = '<strong>Error</strong><br>' + message;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function onMarkerClick(event) {
+            if (currentMode !== 'camera') return;
+
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(cameraMarkers);
+
+            if (intersects.length > 0) {
+                const idx = intersects[0].object.userData.cameraIndex;
+                if (idx !== undefined) {
+                    selectCamera(idx);
+                    camera.position.set(
+                        CAMERAS_DATA[idx].position[0],
+                        CAMERAS_DATA[idx].position[1],
+                        CAMERAS_DATA[idx].position[2]
+                    );
+                    controls.target.set(
+                        CAMERAS_DATA[idx].look_at[0],
+                        CAMERAS_DATA[idx].look_at[1],
+                        CAMERAS_DATA[idx].look_at[2]
+                    );
+                    controls.update();
+                }
+            }
+        }
+
+        window.addEventListener('resize', onWindowResize);
+        window.addEventListener('click', onMarkerClick);
+
+        // 3D viewer is initialized after user loads a project via the setup overlay
+        // init() and loadTiePointsData() are called from initViewer()
+
+        const aiPanel = document.getElementById('ai-panel');
+        const aiToggleBtn = document.getElementById('ai-toggle-btn');
+        const aiPanelHeader = document.getElementById('ai-panel-header');
+        const aiMessages = document.getElementById('ai-messages');
+        const aiLoading = document.getElementById('ai-loading');
+
+        function toggleAIPanel() {
+            aiPanel.classList.toggle('collapsed');
+            if (aiPanel.classList.contains('collapsed')) {
+                aiToggleBtn.textContent = '+';
+            } else {
+                aiToggleBtn.textContent = '−';
+            }
+        }
+
+        aiToggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleAIPanel();
+        });
+
+        aiPanelHeader.addEventListener('click', toggleAIPanel);
+
+        // ==================== Inspection Mode ====================
+        // Dynamic: set after project loads, fallback for inspection-only
+        let INSPECTION_IMAGES_BASE = PROJECT_IMAGES_BASE_URL || '/south-building/images';
+        const BTN_INSPECTION = document.getElementById('btn-inspection');
+        const INSPECTION_PANEL = document.getElementById('inspection-panel');
+        const INSPECTION_LIST = document.getElementById('inspection-list');
+        const INSPECTION_COUNT = document.getElementById('inspection-count');
+        const INSPECTION_INFO = document.getElementById('inspection-info');
+        const INSPECTION_PROMPT = document.getElementById('inspection-prompt');
+        const BTN_SELECT_ALL = document.getElementById('btn-select-all');
+        const BTN_CLEAR_SELECTION = document.getElementById('btn-clear-selection');
+        const BTN_SEND_INSPECTION = document.getElementById('btn-send-inspection');
+        const D3D_CONTAINER = document.getElementById('3d-container');
+
+        let currentAppMode = '3d'; // '3d' or 'inspection'
+        let inspectionPhotos = [];       // 所有图片（含未参与三维重建的）
+        let allPhotosFromAPI = [];       // 由 load_project API 填充
+        let selectedInspectionPhotos = new Set();
+
+        INSPECTION_PROMPT.addEventListener('input', updateInspectionUI);
+
+        BTN_INSPECTION.addEventListener('click', () => {
+            if (currentAppMode === '3d') {
+                switchToInspectionMode();
+            } else {
+                switchTo3DMode();
+            }
+        });
+
+        function switchToInspectionMode() {
+            currentAppMode = 'inspection';
+            BTN_INSPECTION.classList.add('active');
+            document.getElementById('btn-camera-list').classList.remove('active');
+            document.getElementById('btn-brush').classList.remove('active');
+
+            D3D_CONTAINER.classList.add('hidden');
+            INSPECTION_PANEL.classList.add('visible');
+            document.getElementById('sidebar').style.display = 'none';
+            document.getElementById('info-panel').style.display = 'none';
+            BRUSH_RESULT_PANEL.classList.remove('visible');
+
+            loadInspectionPhotos();
+        }
+
+        function switchTo3DMode() {
+            currentAppMode = '3d';
+            BTN_INSPECTION.classList.remove('active');
+            D3D_CONTAINER.classList.remove('hidden');
+            INSPECTION_PANEL.classList.remove('visible');
+            document.getElementById('sidebar').style.display = 'flex';
+        }
+
+        function loadInspectionPhotos() {
+            // 使用 API 返回的完整图片列表（包含所有图片，不仅限于参与三维重建的）
+            inspectionPhotos = allPhotosFromAPI.slice();
+            if (inspectionPhotos.length === 0) {
+                INSPECTION_LIST.innerHTML = '<div style="padding:16px;color:#c00;">未加载图片，请先在启动页面加载项目</div>';
+                return;
+            }
+            renderInspectionList();
+        }
+
+        function renderInspectionList() {
+            INSPECTION_LIST.innerHTML = '';
+            INSPECTION_COUNT.textContent = `${inspectionPhotos.length} 张`;
+
+            inspectionPhotos.forEach(photo => {
+                const item = document.createElement('div');
+                item.className = 'inspection-item' + (selectedInspectionPhotos.has(photo) ? ' selected' : '');
+                item.innerHTML = `
+                    <input type="checkbox" data-photo="${photo}" ${selectedInspectionPhotos.has(photo) ? 'checked' : ''}>
+                    <img class="inspection-thumb" src="${INSPECTION_IMAGES_BASE}/${photo}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 50 38%22><rect fill=%22%23333%22 width=%2250%22 height=%2238%22/><text x=%2225%22 y=%2222%22 text-anchor=%22middle%22 fill=%22%23666%22 font-size=%2210%22>?</text></svg>'">
+                    <span class="inspection-name">${photo}</span>
+                `;
+
+                const checkbox = item.querySelector('input[type="checkbox"]');
+                checkbox.addEventListener('change', (e) => {
+                    e.stopPropagation();
+                    toggleInspectionPhoto(photo, checkbox.checked);
+                });
+
+                item.addEventListener('click', (e) => {
+                    if (e.target !== checkbox) {
+                        checkbox.checked = !checkbox.checked;
+                        toggleInspectionPhoto(photo, checkbox.checked);
+                    }
+                });
+
+                INSPECTION_LIST.appendChild(item);
+            });
+
+            updateInspectionUI();
+        }
+
+        function toggleInspectionPhoto(photo, selected) {
+            if (selected) {
+                selectedInspectionPhotos.add(photo);
+            } else {
+                selectedInspectionPhotos.delete(photo);
+            }
+            updateInspectionUI();
+
+            // Update checkbox state
+            const checkbox = INSPECTION_LIST.querySelector(`input[data-photo="${photo}"]`);
+            if (checkbox) {
+                checkbox.checked = selected;
+            }
+
+            // Update item class
+            const item = INSPECTION_LIST.querySelector(`.inspection-item:has(input[data-photo="${photo}"])`);
+            if (item) {
+                item.classList.toggle('selected', selected);
+            }
+        }
+
+        function updateInspectionUI() {
+            const count = selectedInspectionPhotos.size;
+            const hasPrompt = INSPECTION_PROMPT.value.trim().length > 0;
+            INSPECTION_INFO.textContent = `已选择 ${count} 张图片`;
+            BTN_SEND_INSPECTION.disabled = count === 0 && !hasPrompt;
+        }
+
+        BTN_SELECT_ALL.addEventListener('click', () => {
+            inspectionPhotos.forEach(p => selectedInspectionPhotos.add(p));
+            renderInspectionList();
+        });
+
+        BTN_CLEAR_SELECTION.addEventListener('click', () => {
+            selectedInspectionPhotos.clear();
+            renderInspectionList();
+        });
+
+        // ==================== AI Agent SSE Streaming ====================
+        let currentAgentSession = null;
+        let currentAgentMessage = null;
+        let currentAgentText = '';
+        let functionCallBuffer = null;
+        let pendingOutputDir = null;
+        let currentRoundReportPath = null;
+
+        function parseSSELines(text) {
+            const events = [];
+            const lines = text.split('\n');
+            let currentEvent = null;
+            let currentData = '';
+
+            for (const line of lines) {
+                if (line.startsWith('event:')) {
+                    if (currentEvent) {
+                        events.push(currentEvent);
+                    }
+                    currentEvent = { event: line.slice(6).trim(), data: '' };
+                } else if (line.startsWith('data:')) {
+                    if (!currentEvent) {
+                        currentEvent = { event: '', data: '' };
+                    }
+                    currentEvent.data = line.slice(5).trim();
+                } else if (line === '') {
+                    if (currentEvent && currentEvent.data) {
+                        try {
+                            currentEvent.data = JSON.parse(currentEvent.data);
+                            events.push(currentEvent);
+                        } catch (e) {
+                            console.error('Failed to parse SSE data:', e);
+                        }
+                    }
+                    currentEvent = null;
+                }
+            }
+            return events;
+        }
+
+        function appendAgentText(text) {
+            if (!currentAgentMessage) {
+                currentAgentMessage = document.createElement('div');
+                currentAgentMessage.className = 'message agent';
+                currentAgentMessage.innerHTML = '<div class="message-role">AI 助手</div><div class="message-content"></div>';
+                aiMessages.appendChild(currentAgentMessage);
+            }
+            currentAgentText += text;
+            const contentDiv = currentAgentMessage.querySelector('.message-content');
+            contentDiv.textContent = currentAgentText;
+            aiMessages.scrollTop = aiMessages.scrollHeight;
+        }
+
+        function showFunctionCall(functionCall) {
+            if (!currentAgentMessage) {
+                currentAgentMessage = document.createElement('div');
+                currentAgentMessage.className = 'message agent';
+                currentAgentMessage.innerHTML = '<div class="message-role">AI 助手</div><div class="message-content"></div>';
+                aiMessages.appendChild(currentAgentMessage);
+            }
+
+            let toolCallDiv = currentAgentMessage.querySelector(`.tool-call[data-id="${functionCall.id}"]`);
+            if (!toolCallDiv) {
+                toolCallDiv = document.createElement('div');
+                toolCallDiv.className = 'tool-call';
+                toolCallDiv.dataset.id = functionCall.id;
+                toolCallDiv.innerHTML = `<div class="tool-name">🔧 ${functionCall.name}()</div><div class="tool-args"></div>`;
+                currentAgentMessage.appendChild(toolCallDiv);
+            }
+
+            if (functionCall.args) {
+                const argsDiv = toolCallDiv.querySelector('.tool-args');
+                if (typeof functionCall.args === 'object') {
+                    argsDiv.textContent = JSON.stringify(functionCall.args, null, 2);
+                } else {
+                    argsDiv.textContent = String(functionCall.args);
+                }
+                if (functionCall.name === 'save_final_report' && functionCall.args && functionCall.args.output_dir) {
+                    pendingOutputDir = functionCall.args.output_dir;
+                }
+            }
+            aiMessages.scrollTop = aiMessages.scrollHeight;
+        }
+
+        function showAnnotationResult(imageBase64, imageIndex) {
+            if (!currentAgentMessage) return;
+
+            const resultDiv = document.createElement('div');
+            resultDiv.className = 'annotation-result';
+            resultDiv.innerHTML = `
+                <div class="result-label">📸 标注结果 #${imageIndex}</div>
+                <img src="${imageBase64}" alt="标注结果">
+            `;
+            currentAgentMessage.appendChild(resultDiv);
+            aiMessages.scrollTop = aiMessages.scrollHeight;
+        }
+
+        function finalizeAgentMessage() {
+            if (currentAgentMessage) {
+                const toolCalls = currentAgentMessage.querySelectorAll('.tool-call');
+                if (toolCalls.length === 0 && !currentAgentText.trim()) {
+                    currentAgentMessage.remove();
+                } else {
+                    let reportPath = currentRoundReportPath;
+                    if (!reportPath && pendingOutputDir && currentAgentText.includes('报告已保存')) {
+                        const match = currentAgentText.match(/报告已保存[至到]*\s*[:：]?\s*(.+?)(?:\s|$|>)/);
+                        if (match) {
+                            reportPath = match[1].trim();
+                        }
+                    }
+                    if (!reportPath && pendingOutputDir) {
+                        const reportMatch = currentAgentText.match(/inspection_report_\d+\.html/);
+                        if (reportMatch) {
+                            reportPath = pendingOutputDir + '/' + reportMatch[0];
+                        }
+                    }
+                    if (reportPath) {
+                        const reportLink = document.createElement('a');
+                        reportLink.className = 'report-link';
+                        const localRoot = '/home/ldl/project';
+                        if (reportPath.startsWith(localRoot)) {
+                            reportLink.href = `${window.location.origin}${reportPath.slice(localRoot.length)}`;
+                        } else {
+                            reportLink.href = reportPath;
+                        }
+                        reportLink.target = '_blank';
+                        reportLink.innerHTML = '📄 查看巡检报告';
+                        currentAgentMessage.appendChild(reportLink);
+                    }
+                }
+            }
+            currentAgentMessage = null;
+            currentAgentText = '';
+            functionCallBuffer = null;
+            pendingOutputDir = null;
+            currentRoundReportPath = null;
+        }
+
+        function handleAgentEvent(event) {
+            const data = event.data;
+            if (!data) return;
+
+            if (data.turnComplete) {
+                finalizeAgentMessage();
+                return;
+            }
+
+            const content = data.content;
+            if (!content || !content.parts) return;
+
+            for (const part of content.parts) {
+                if (part.text) {
+                    appendAgentText(part.text);
+                }
+                if (part.functionCall) {
+                    showFunctionCall(part.functionCall);
+                }
+                if (part.functionResponse) {
+                    const resp = part.functionResponse;
+                    if (resp.name === 'save_final_report' && resp.response) {
+                        try {
+                            const respObj = typeof resp.response === 'string' ? JSON.parse(resp.response) : resp.response;
+                            if (respObj.status === 'success' && respObj.file_path) {
+                                currentRoundReportPath = respObj.file_path;
+                            }
+                        } catch (e) {}
+                    }
+                }
+            }
+        }
+
+        async function fetchImageAsBase64(imagePath) {
+            const response = await fetch(imagePath);
+            const blob = await response.blob();
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    const base64 = reader.result.split(',')[1];
+                    resolve(base64);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        async function sendToAgentWithSSE(selectedArray, agentPaths, customPrompt) {
+            if (aiPanel.classList.contains('collapsed')) {
+                toggleAIPanel();
+            }
+
+            let userPrompt;
+            let userDisplayContent;
+
+            const hasImages = selectedArray.length > 0;
+            const hasCustomPrompt = customPrompt && customPrompt.trim();
+
+            if (hasImages && hasCustomPrompt) {
+                userPrompt = `${customPrompt.trim()}
+
+请分析以下 ${selectedArray.length} 张社区巡检图片。`;
+                userDisplayContent = customPrompt.trim();
+            } else if (hasImages && !hasCustomPrompt) {
+                userPrompt = `请分析以下 ${selectedArray.length} 张社区巡检图片，对每张图片进行问题识别、标注问题，最后生成巡检报告。`;
+                userDisplayContent = `分析 ${selectedArray.length} 张图片：${selectedArray.slice(0, 3).join(', ')}${selectedArray.length > 3 ? '...' : ''}`;
+            } else if (!hasImages && hasCustomPrompt) {
+                userPrompt = customPrompt.trim();
+                userDisplayContent = customPrompt.trim();
+            } else {
+                return;
+            }
+
+            const parts = [{ text: userPrompt }];
+
+            if (hasImages) {
+                for (const photo of selectedArray) {
+                    const imagePath = `${INSPECTION_IMAGES_BASE}${photo}`;
+                    try {
+                        const base64 = await fetchImageAsBase64(imagePath);
+                        parts.push({
+                            inlineData: {
+                                displayName: photo,
+                                data: base64,
+                                mimeType: 'image/jpeg'
+                            }
+                        });
+                    } catch (e) {
+                        console.error(`Failed to load image ${photo}:`, e);
+                    }
+                }
+            }
+
+            const userMsg = document.createElement('div');
+            userMsg.className = 'message user';
+            userMsg.innerHTML = `<div class="message-role">用户</div><div class="message-content">${userDisplayContent}</div>`;
+            aiMessages.appendChild(userMsg);
+            aiMessages.scrollTop = aiMessages.scrollHeight;
+
+            finalizeAgentMessage();
+            aiLoading.classList.add('visible');
+
+            try {
+                const sessionResponse = await fetch(
+                    `${INSPECTION_AGENT_URL}/apps/inspectionAgent/users/web_user/sessions`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            session_id: `inspection_${Date.now()}`
+                        })
+                    }
+                );
+
+                if (!sessionResponse.ok) {
+                    throw new Error(`创建 Session 失败: ${sessionResponse.status}`);
+                }
+
+                const session = await sessionResponse.json();
+                currentAgentSession = session;
+
+                const runResponse = await fetch(`${INSPECTION_AGENT_URL}/run_sse`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        app_name: 'inspectionAgent',
+                        user_id: 'web_user',
+                        session_id: session.id,
+                        new_message: {
+                            role: 'user',
+                            parts: parts
+                        },
+                        streaming: true
+                    })
+                });
+
+                if (!runResponse.ok) {
+                    throw new Error(`Agent 执行失败: ${runResponse.status}`);
+                }
+
+                const reader = runResponse.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    const events = parseSSELines(buffer);
+
+                    for (const event of events) {
+                        handleAgentEvent(event);
+                    }
+
+                    const lastNewline = buffer.lastIndexOf('\n');
+                    if (lastNewline !== -1) {
+                        buffer = buffer.slice(lastNewline + 1);
+                    }
+                }
+
+                const remainingEvents = parseSSELines(buffer);
+                for (const event of remainingEvents) {
+                    handleAgentEvent(event);
+                }
+
+            } catch (error) {
+                console.error('Agent error:', error);
+                const errorMsg = document.createElement('div');
+                errorMsg.className = 'message agent';
+                errorMsg.innerHTML = `<div class="message-role">系统</div><div class="message-content" style="color: #d32f2f;">发送失败: ${error.message}</div>`;
+                aiMessages.appendChild(errorMsg);
+                aiMessages.scrollTop = aiMessages.scrollHeight;
+            } finally {
+                aiLoading.classList.remove('visible');
+                finalizeAgentMessage();
+            }
+        }
+
+        BTN_SEND_INSPECTION.addEventListener('click', async () => {
+            const customPrompt = INSPECTION_PROMPT.value.trim();
+
+            if (selectedInspectionPhotos.size === 0 && !customPrompt) {
+                return;
+            }
+
+            let selectedArray = [];
+            let agentPaths = [];
+
+            if (selectedInspectionPhotos.size > 0) {
+                selectedArray = Array.from(selectedInspectionPhotos);
+                agentPaths = selectedArray.map(p => `${PROJECT_IMAGES_DIR}/${p}`);
+            }
+
+            await sendToAgentWithSSE(selectedArray, agentPaths, customPrompt);
+        });
+
+        // ==================== Project Setup ====================
+        let _browseTargetInput = null;
+        let _browseFilterType = 'all';
+        let _browseCurrentPath = '/';
+
+        window.openBrowse = function(inputId, filterType) {
+            _browseTargetInput = document.getElementById(inputId);
+            _browseFilterType = filterType || 'all';
+            const currentVal = _browseTargetInput.value.trim();
+            // 如果当前值是文件路径，从其父目录开始浏览
+            let startPath = currentVal || '/home/ldl/project';
+            if (filterType === 'file' && startPath.includes('/')) {
+                const parts = startPath.split('/');
+                parts.pop();
+                startPath = parts.join('/') || '/';
+            }
+            _browseCurrentPath = startPath;
+            document.getElementById('browse-modal').classList.add('visible');
+            fetchBrowseList(startPath);
+        };
+
+        window.closeBrowse = function() {
+            document.getElementById('browse-modal').classList.remove('visible');
+        };
+
+        window.confirmBrowse = function() {
+            if (_browseTargetInput) {
+                _browseTargetInput.value = _browseCurrentPath;
+            }
+            closeBrowse();
+        };
+
+        async function fetchBrowseList(dirPath) {
+            _browseCurrentPath = dirPath;
+            document.getElementById('browse-path').textContent = dirPath;
+            const list = document.getElementById('browse-list');
+            list.innerHTML = '<div style="padding:16px;color:#888;">加载中...</div>';
+
+            try {
+                const res = await fetch(`/api/browse?path=${encodeURIComponent(dirPath)}&type=${_browseFilterType}`);
+                const data = await res.json();
+                if (data.error) {
+                    list.innerHTML = `<div style="padding:16px;color:#c00;">${data.error}</div>`;
+                    return;
+                }
+                list.innerHTML = '';
+
+                // 上级目录
+                if (data.parent && data.parent !== dirPath) {
+                    const upItem = document.createElement('div');
+                    upItem.className = 'browse-item dir';
+                    upItem.innerHTML = '<span class="icon">📁</span><span class="name">..</span>';
+                    upItem.addEventListener('click', () => fetchBrowseList(data.parent));
+                    list.appendChild(upItem);
+                }
+
+                for (const entry of data.entries) {
+                    const item = document.createElement('div');
+                    item.className = 'browse-item' + (entry.is_dir ? ' dir' : '');
+                    const icon = entry.is_dir ? '📁' : '📄';
+                    item.innerHTML = `<span class="icon">${icon}</span><span class="name">${entry.name}</span>`;
+
+                    if (entry.is_dir) {
+                        item.addEventListener('click', () => fetchBrowseList(entry.path));
+                    } else {
+                        item.addEventListener('click', () => {
+                            _browseCurrentPath = entry.path;
+                            document.getElementById('browse-path').textContent = entry.path;
+                            // 选中文件时自动确认
+                            if (_browseTargetInput) {
+                                _browseTargetInput.value = entry.path;
+                            }
+                            closeBrowse();
+                        });
+                    }
+                    list.appendChild(item);
+                }
+            } catch (e) {
+                list.innerHTML = `<div style="padding:16px;color:#c00;">请求失败: ${e.message}</div>`;
+            }
+        }
+
+        window.loadProject = async function() {
+            const btn = document.getElementById('setup-load-btn');
+            const errEl = document.getElementById('setup-error');
+            errEl.style.display = 'none';
+            btn.disabled = true;
+            btn.textContent = '加载中...';
+
+            const mvs = document.getElementById('input-mvs-xml').value.trim();
+            const imgs = document.getElementById('input-images-dir').value.trim();
+            const model = document.getElementById('input-model-path').value.trim();
+
+            if (!mvs || !imgs || !model) {
+                errEl.textContent = '请填写所有路径';
+                errEl.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = '加载项目';
+                return;
+            }
+
+            try {
+                const url = `/api/load_project?mvs_xml=${encodeURIComponent(mvs)}&images_dir=${encodeURIComponent(imgs)}&model_path=${encodeURIComponent(model)}`;
+                const res = await fetch(url);
+                const data = await res.json();
+
+                if (data.error) {
+                    errEl.textContent = data.error;
+                    errEl.style.display = 'block';
+                    btn.disabled = false;
+                    btn.textContent = '加载项目';
+                    return;
+                }
+
+                // 设置全局数据
+                CAMERAS_DATA = data.cameras;
+                PROJECT_MODEL_PATH = data.model_url;
+                PROJECT_IMAGES_BASE_URL = data.images_base_url;
+                PROJECT_TIE_POINTS_URL = data.tie_points_url;
+                PROJECT_IMAGES_DIR = data.images_dir;
+                INSPECTION_IMAGES_BASE = data.images_base_url;
+                allPhotosFromAPI = data.all_photos || [];
+
+                // 隐藏设置界面，显示3D viewer
+                document.getElementById('setup-overlay').classList.add('hidden');
+                document.getElementById('camera-count').textContent = data.cameras_count;
+                document.getElementById('loading').style.display = 'block';
+
+                // 初始化3D场景
+                init();
+                loadTiePointsData();
+
+            } catch (e) {
+                errEl.textContent = `请求失败: ${e.message}`;
+                errEl.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '加载项目';
+            }
+        };
+    </script>
+</body>
+</html>

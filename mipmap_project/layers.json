@@ -1,0 +1,44 @@
+[
+  {
+    "type": "photos",
+    "name": "照片",
+    "i18nKey": "photo",
+    "group": "dataset",
+    "visible": false,
+    "opacity": 1,
+    "task_id": "0d50ff67-c5bd-49fc-8ce5-bcbd8191ba8c",
+    "project_id": "56afef91-e854-4aae-a8f9-75eb72039f25",
+    "id": "7a91f042-ba33-4baa-bc2e-282ffc32f1aa",
+    "createdAt": "2026-04-16T11:55:00+08:00",
+    "updatedAt": "2026-04-16T11:55:00+08:00",
+    "metadata": {}
+  },
+  {
+    "type": "mesh3d",
+    "name": "三维模型",
+    "i18nKey": "three_d_model",
+    "group": "output",
+    "visible": true,
+    "opacity": 1,
+    "task_id": "0d50ff67-c5bd-49fc-8ce5-bcbd8191ba8c",
+    "project_id": "56afef91-e854-4aae-a8f9-75eb72039f25",
+    "id": "846e371f-8715-4d2c-913d-6316fe149569",
+    "createdAt": "2026-04-16T11:55:00+08:00",
+    "updatedAt": "2026-04-16T11:55:00+08:00",
+    "metadata": {}
+  },
+  {
+    "type": "point_cloud",
+    "name": "三维点云",
+    "i18nKey": "three_d_point_cloud",
+    "group": "output",
+    "visible": false,
+    "opacity": 1,
+    "task_id": "0d50ff67-c5bd-49fc-8ce5-bcbd8191ba8c",
+    "project_id": "56afef91-e854-4aae-a8f9-75eb72039f25",
+    "id": "1ce0b3e5-9b8b-4b85-93a6-a2aafae2e7c4",
+    "createdAt": "2026-04-16T11:55:00+08:00",
+    "updatedAt": "2026-04-16T11:55:00+08:00",
+    "metadata": {}
+  }
+]
